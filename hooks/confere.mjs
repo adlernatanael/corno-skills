@@ -3,7 +3,8 @@
 // UserPromptSubmit: when the person asks whether something is missing or done, point the agent at corno-confere.
 // Stop: when the agent ends a turn that changed files by claiming it is done, send it back once to check every part
 // of the request. Never blocks twice in a row (stop_hook_active), and stays silent on any error.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const ASK =
   /(faltou|falta(ndo)? (algo|alguma coisa|coisa)|ficou faltando|esqueceu (algo|alguma)|confere|conferiu|verifica (se|a[ií])|checa (se|a[ií])|terminou\?|t[aá] pronto\?|est[aá] pronto\?|ficou pronto\?|anything missing|did you miss|is it done)/i;
@@ -74,7 +75,17 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run only when called as a script. Compare real paths: on Windows, with spaces or accents, or through a symlink
+// (macOS /var is /private/var) the file:// URL and argv[1] are spelled differently.
+function isMain() {
+  try {
+    return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   try {
     main();
   } catch {

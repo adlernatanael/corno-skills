@@ -1,5 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { asksToCheck, unverifiedClaim } from "./confere.mjs";
 
 const user = (content) => ({ type: "user", message: { content } });
@@ -25,4 +30,17 @@ test("only looks at the current turn and skips subagents", () => {
 test("recognizes the person asking whether something is missing", () => {
   for (const p of ["veja se faltou coisa", "terminou?", "confere aí", "tá pronto?", "ficou faltando algo?"]) assert.equal(asksToCheck(p), true, p);
   assert.equal(asksToCheck("cria uma landing nova"), false);
+});
+test("runs as a hook from a path with spaces and accents", () => {
+  const base = mkdtempSync(join(tmpdir(), "corno-"));
+  try {
+    const dir = join(base, "João Silva", "hooks");
+    mkdirSync(dir, { recursive: true });
+    const hook = join(dir, "confere.mjs");
+    copyFileSync(fileURLToPath(new URL("./confere.mjs", import.meta.url)), hook);
+    const out = execFileSync(process.execPath, [hook], { input: JSON.stringify({ hook_event_name: "UserPromptSubmit", prompt: "terminou?" }) });
+    assert.match(String(out), /additionalContext/);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
 });

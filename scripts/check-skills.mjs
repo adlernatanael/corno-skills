@@ -2,7 +2,7 @@
 // Checks every skill in skills/: frontmatter shape, name matching its folder, a description with triggers,
 // referenced files that exist, and no third-party attribution left in the text. Exits 1 on any problem.
 // Usage: node scripts/check-skills.mjs
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -68,7 +68,17 @@ for (const name of readdirSync(skillsDir).sort()) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run only when called as a script. Compare real paths: on Windows, with spaces or accents, or through a symlink
+// (macOS /var is /private/var) the file:// URL and argv[1] are spelled differently.
+function isMain() {
+  try {
+    return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   if (problems.length) {
     console.error(problems.join("\n"));
     console.error(`\n${problems.length} problem(s)`);

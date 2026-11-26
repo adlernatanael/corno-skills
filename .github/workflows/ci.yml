@@ -24,3 +24,13 @@ jobs:
       - name: Build site
         working-directory: site
         run: npm ci && npm run build
+
+  hook-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Hook tests on Windows
+        run: node --test hooks/confere.test.mjs
